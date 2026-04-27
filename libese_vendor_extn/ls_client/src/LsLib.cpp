@@ -1,6 +1,6 @@
 /*******************************************************************************
  *
- *  Copyright 2018-2019, 2022, 2025 NXP
+ *  Copyright 2018-2019, 2022, 2025-2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -1075,7 +1075,7 @@ tLSC_STATUS LSC_SendtoEse(Lsc_ImageInfo_t* Os_info, tLSC_STATUS status,
         Os_info->Channel_Info[cnt].isOpend = true;
         Os_info->channel_cnt++;
       } else {
-        ALOGE("channel open faield");
+        ALOGE("channel open failed");
       }
     }
     memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);

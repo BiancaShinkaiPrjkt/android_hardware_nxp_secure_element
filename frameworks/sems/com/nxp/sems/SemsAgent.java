@@ -65,7 +65,7 @@ public final class SemsAgent {
   private static final int NXP_EN_SN330U = 1;
 
   private static final int NFC_NXP_MW_ANDROID_VER = 17; // Android version used by NFC MW
-  private static final int NFC_NXP_MW_VERSION_MAJ = 0x05; // MW Major Version
+  private static final int NFC_NXP_MW_VERSION_MAJ = 0x06; // MW Major Version
   private static final int NFC_NXP_MW_VERSION_MIN = 0x00; // MW Minor Version
   private static final int NFC_NXP_MW_CUSTOMER_ID = 0x00; // MW Customer ID
   private static final int NFC_NXP_MW_RC_VERSION = 0x00; // MW RC Version
@@ -326,7 +326,7 @@ public final class SemsAgent {
           SemsApduChannelFactory.OMAPI_CHANNEL, sContext, sTerminalID);
       mExecutor = SemsExecutor.getInstance(mSemsApduChannel, sContext);
       return mExecutor.getHashAlgorithm();
-    } catch (Exception e) {
+    } catch (SemsException e) {
       throw new SemsException("Unable to get Hash type");
     }
   }
@@ -352,7 +352,7 @@ public final class SemsAgent {
           SemsApduChannelFactory.OMAPI_CHANNEL, sContext, sTerminalID);
       mExecutor = SemsExecutor.getInstance(mSemsApduChannel, sContext);
       return mExecutor.setHashAlgorithm(semsHashAlgoType);
-    } catch (Exception e) {
+    } catch (SemsException e) {
       throw new SemsException("Unable to set Hash type");
     }
   }
