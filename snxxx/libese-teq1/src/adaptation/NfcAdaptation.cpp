@@ -1,6 +1,6 @@
 /******************************************************************************
  *
- *  Copyright 2018-2020,2022-2023 NXP
+ *  Copyright 2018-2020,2022-2023, 2025-2026 NXP
  *
  *  Licensed under the Apache License, Version 2.0 (the "License");
  *  you may not use this file except in compliance with the License.
@@ -85,6 +85,13 @@ void NfcAdaptation::Initialize() {
   }
   NXP_LOG_ESE_D("%s: exit", func);
 }
+
+void NfcAdaptation::DeInitialize() {
+  const char* func = "NfcAdaptation::DeInitialize";
+  NXP_LOG_ESE_D("%s", func);
+  mAidlHalNxpNfc = nullptr;
+  NXP_LOG_ESE_D("%s: exit", func);
+}
 /*******************************************************************************
 **
 ** Function:    NfcAdaptation::GetInstance()
@@ -113,7 +120,9 @@ ThreadMutex::ThreadMutex() {
   pthread_mutexattr_t mutexAttr;
 
   pthread_mutexattr_init(&mutexAttr);
-  pthread_mutex_init(&mMutex, &mutexAttr);
+  if (pthread_mutex_init(&mMutex, &mutexAttr) != 0) {
+    NXP_LOG_ESE_E("pthread_mutex_init failed");
+  }
   pthread_mutexattr_destroy(&mutexAttr);
 }
 /*******************************************************************************
