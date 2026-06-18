@@ -64,7 +64,7 @@ public class SemsTLV {
     if (nodes == null) {
       throw new RuntimeException("Bad call");
     }
-    return this.nodes;
+    return new ArrayList<>(this.nodes);
   }
 
   public int getLength() {
@@ -72,7 +72,7 @@ public class SemsTLV {
   }
 
   public byte[] getValue() {
-    return this.value;
+    return this.value != null ? this.value.clone() : null;
   }
 
   public byte[] getTLV() {
