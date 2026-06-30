@@ -824,8 +824,13 @@ LSCSTATUS LSC_SendtoEse(Lsc_ImageInfo_t* Os_info, LSCSTATUS status,
         Os_info->Channel_Info[cnt].isOpend = true;
         Os_info->channel_cnt++;
       }
-      memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
-      status = Process_EseResponse(pTranscv_Info, rspApdu.len, Os_info);
+      if (rspApdu.len > sizeof(pTranscv_Info->sRecvData)) {
+        ALOGE("%s: Response length exceeds buffer size", fn);
+        status = LSCSTATUS_FAILED;
+      } else {
+        memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
+        status = Process_EseResponse(pTranscv_Info, rspApdu.len, Os_info);
+      }
       phNxpEse_free(cmdApdu.p_data);
       phNxpEse_free(rspApdu.p_data);
     }
@@ -883,8 +888,13 @@ LSCSTATUS LSC_SendtoLsc(Lsc_ImageInfo_t* Os_info, LSCSTATUS status,
     ALOGE("%s: Transceive failed; status=0x%X", fn, eseStat);
     status = LSCSTATUS_FAILED;
   } else {
-    memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
-    status = LSC_ProcessResp(Os_info, rspApdu.len, pTranscv_Info, tType);
+    if (rspApdu.len > sizeof(pTranscv_Info->sRecvData)) {
+      ALOGE("%s: Response length exceeds buffer size", fn);
+      status = LSCSTATUS_FAILED;
+    } else {
+      memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
+      status = LSC_ProcessResp(Os_info, rspApdu.len, pTranscv_Info, tType);
+    }
   }
   phNxpEse_free(cmdApdu.p_data);
   phNxpEse_free(rspApdu.p_data);
@@ -998,14 +1008,32 @@ LSCSTATUS LSC_ProcessResp(Lsc_ImageInfo_t* image_info, int32_t recvlen,
   } else if ((recvlen > 0x02) && (sw[0] == 0x63) && (sw[1] == 0x10)) {
     static int32_t temp_len = 0;
     if (temp_len != 0) {
-      memcpy((trans_info->sTemp_recvbuf + temp_len), RecvData, (recvlen - 2));
-      trans_info->sSendlength = temp_len + (recvlen - 2);
-      memcpy(trans_info->sSendData, trans_info->sTemp_recvbuf,
-             trans_info->sSendlength);
-      temp_len = 0;
+      if (temp_len + (recvlen - 2) > sizeof(trans_info->sTemp_recvbuf)) {
+        ALOGE("%s: Total receive buffer length exceeds limits", fn);
+        status = LSCSTATUS_FAILED;
+      } else {
+        memcpy((trans_info->sTemp_recvbuf + temp_len), RecvData, (recvlen - 2));
+        trans_info->sSendlength = temp_len + (recvlen - 2);
+        if (trans_info->sSendlength > sizeof(trans_info->sSendData)) {
+          ALOGE("%s: Send length exceeds limits", fn);
+          status = LSCSTATUS_FAILED;
+        } else {
+          memcpy(trans_info->sSendData, trans_info->sTemp_recvbuf,
+                 trans_info->sSendlength);
+        }
+        temp_len = 0;
+      }
     } else {
-      memcpy(trans_info->sSendData, RecvData, (recvlen - 2));
-      trans_info->sSendlength = recvlen - 2;
+      if ((recvlen - 2) > sizeof(trans_info->sSendData)) {
+        ALOGE("%s: Receive length exceeds limits", fn);
+        status = LSCSTATUS_FAILED;
+      } else {
+        memcpy(trans_info->sSendData, RecvData, (recvlen - 2));
+        trans_info->sSendlength = recvlen - 2;
+      }
+    }
+    if (status == LSCSTATUS_FAILED) {
+      return status;
     }
     status = LSC_SendtoEse(image_info, status, trans_info);
   } else if ((recvlen > 0x02) && (sw[0] == 0x63) && (sw[1] == 0x20)) {
@@ -1044,6 +1072,10 @@ LSCSTATUS Process_EseResponse(Lsc_TranscieveInfo_t* pTranscv_Info,
     pTranscv_Info->sSendData[xx++] = 0x80;
     pTranscv_Info->sSendData[xx++] = 0x00;
     pTranscv_Info->sSendData[xx++] = (uint8_t)recv_len;
+    if (xx + recv_len > sizeof(pTranscv_Info->sSendData)) {
+      ALOGE("%s: Receive length exceeds limits", fn);
+      return LSCSTATUS_FAILED;
+    }
     memcpy(&(pTranscv_Info->sSendData[xx]), pTranscv_Info->sRecvData, recv_len);
     pTranscv_Info->sSendlength = xx + recv_len;
     status = LSC_SendtoLsc(Os_info, status, pTranscv_Info, LS_Comm);
@@ -1054,6 +1086,10 @@ LSCSTATUS Process_EseResponse(Lsc_TranscieveInfo_t* pTranscv_Info,
       pTranscv_Info->sSendData[xx++] = 0x00;
       pTranscv_Info->sSendData[xx++] = MAX_SIZE;
       recv_len = recv_len - MAX_SIZE;
+      if (xx + MAX_SIZE > sizeof(pTranscv_Info->sSendData)) {
+        ALOGE("%s: Receive length exceeds limits", fn);
+        return LSCSTATUS_FAILED;
+      }
       memcpy(&(pTranscv_Info->sSendData[xx]), pTranscv_Info->sRecvData,
              MAX_SIZE);
       pTranscv_Info->sSendlength = xx + MAX_SIZE;
@@ -1071,6 +1107,10 @@ LSCSTATUS Process_EseResponse(Lsc_TranscieveInfo_t* pTranscv_Info,
     pTranscv_Info->sSendData[xx++] = LAST_BLOCK;
     pTranscv_Info->sSendData[xx++] = 0x01;
     pTranscv_Info->sSendData[xx++] = recv_len;
+    if (xx + recv_len > sizeof(pTranscv_Info->sSendData)) {
+      ALOGE("%s: Receive length exceeds limits", fn);
+      return LSCSTATUS_FAILED;
+    }
     memcpy(&(pTranscv_Info->sSendData[xx]), pTranscv_Info->sRecvData, recv_len);
     pTranscv_Info->sSendlength = xx + recv_len;
     status = LSC_SendtoLsc(Os_info, status, pTranscv_Info, LS_Comm);
@@ -1142,15 +1182,23 @@ LSCSTATUS Process_SelectRsp(uint8_t* Recv_data, int32_t Recv_len) {
   }
   i++;
   uint8_t tag42Len = Recv_data[i];
+  if (tag42Len + 1 > sizeof(gsTag42Arr) || i + tag42Len + 1 >= Recv_len) {
+    ALOGE("%s: Invalid tag42Len %d", fn, tag42Len);
+    return LSCSTATUS_FAILED;
+  }
   // copy the data including length
   memcpy(gsTag42Arr, &Recv_data[i], tag42Len + 1);
   i = i + tag42Len + 1;
   ALOGD_IF(ese_debug_enabled, "%s: gsTag42Arr %s", fn, gsTag42Arr);
-  if (Recv_data[i] != TAG_LSRE_SIGNID) {
+  if (i >= Recv_len || Recv_data[i] != TAG_LSRE_SIGNID) {
     ALOGE("%s: Invalid Root entity for TAG 45 = 0x%x", fn, Recv_data[i]);
     return LSCSTATUS_FAILED;
   }
   uint8_t tag45Len = Recv_data[i + 1];
+  if (tag45Len + 1 > sizeof(gsTag45Arr) || i + 1 + tag45Len + 1 > Recv_len) {
+    ALOGE("%s: Invalid tag45Len %d", fn, tag45Len);
+    return LSCSTATUS_FAILED;
+  }
   memcpy(gsTag45Arr, &Recv_data[i + 1], tag45Len + 1);
   ALOGD_IF(ese_debug_enabled, "%s: Exiting", fn);
   return LSCSTATUS_SUCCESS;
@@ -1236,7 +1284,12 @@ LSCSTATUS Send_Backall_Loadcmds(Lsc_ImageInfo_t* Os_info, LSCSTATUS status,
       memcpy(cmdApdu.p_data, &gspBuffer[1], cmdApdu.len);
 
       ESESTATUS eseStat = phNxpEse_Transceive(&cmdApdu, &rspApdu);
-      memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
+      if (rspApdu.len > sizeof(pTranscv_Info->sRecvData)) {
+        ALOGE("%s: Response length exceeds buffer size", fn);
+        status = LSCSTATUS_FAILED;
+      } else {
+        memcpy(pTranscv_Info->sRecvData, rspApdu.p_data, rspApdu.len);
+      }
       int32_t recvBufferActualSize = rspApdu.len;
       phNxpEse_free(cmdApdu.p_data);
       phNxpEse_free(rspApdu.p_data);
