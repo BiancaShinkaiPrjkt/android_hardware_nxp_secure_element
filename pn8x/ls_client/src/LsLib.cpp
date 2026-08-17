@@ -175,9 +175,11 @@ LSCSTATUS LSC_OpenChannel(Lsc_ImageInfo_t* Os_info, LSCSTATUS status,
     ALOGE("%s: invalid response = 0x%X", fn, status);
   } else {
     uint8_t cnt = Os_info->channel_cnt;
-    Os_info->Channel_Info[cnt].channel_id = rspApdu.p_data[rspApdu.len - 3];
-    Os_info->Channel_Info[cnt].isOpend = true;
-    Os_info->channel_cnt++;
+    if (cnt < (sizeof(Os_info->Channel_Info) / sizeof(Os_info->Channel_Info[0]))) {
+      Os_info->Channel_Info[cnt].channel_id = rspApdu.p_data[rspApdu.len - 3];
+      Os_info->Channel_Info[cnt].isOpend = true;
+      Os_info->channel_cnt++;
+    }
     status = LSCSTATUS_SUCCESS;
   }
 
@@ -820,9 +822,11 @@ LSCSTATUS LSC_SendtoEse(Lsc_ImageInfo_t* Os_info, LSCSTATUS status,
            (rspApdu.p_data[rspApdu.len - 1] == 0x00))) {
         ALOGD_IF(ese_debug_enabled, "%s: open channel success", fn);
         uint8_t cnt = Os_info->channel_cnt;
-        Os_info->Channel_Info[cnt].channel_id = rspApdu.p_data[rspApdu.len - 3];
-        Os_info->Channel_Info[cnt].isOpend = true;
-        Os_info->channel_cnt++;
+        if (cnt < (sizeof(Os_info->Channel_Info) / sizeof(Os_info->Channel_Info[0]))) {
+          Os_info->Channel_Info[cnt].channel_id = rspApdu.p_data[rspApdu.len - 3];
+          Os_info->Channel_Info[cnt].isOpend = true;
+          Os_info->channel_cnt++;
+        }
       }
       if (rspApdu.len > sizeof(pTranscv_Info->sRecvData)) {
         ALOGE("%s: Response length exceeds buffer size", fn);
@@ -1006,6 +1010,12 @@ LSCSTATUS LSC_ProcessResp(Lsc_ImageInfo_t* image_info, int32_t recvlen,
   } else if ((recvlen > 0x02) && (sw[0] == 0x90) && (sw[1] == 0x00)) {
     status = Write_Response_To_OutFile(image_info, RecvData, recvlen, tType);
   } else if ((recvlen > 0x02) && (sw[0] == 0x63) && (sw[1] == 0x10)) {
+    static int recursion_depth = 0;
+    if (recursion_depth >= 10) {
+      ALOGE("%s: recursion depth limit reached", fn);
+      return LSCSTATUS_FAILED;
+    }
+    recursion_depth++;
     static int32_t temp_len = 0;
     if (temp_len != 0) {
       if (temp_len + (recvlen - 2) > sizeof(trans_info->sTemp_recvbuf)) {
@@ -1036,6 +1046,7 @@ LSCSTATUS LSC_ProcessResp(Lsc_ImageInfo_t* image_info, int32_t recvlen,
       return status;
     }
     status = LSC_SendtoEse(image_info, status, trans_info);
+    recursion_depth--;
   } else if ((recvlen > 0x02) && (sw[0] == 0x63) && (sw[1] == 0x20)) {
     /*In case of self update, status 0x6320 indicates script execution success
     and response data has new AID*/
